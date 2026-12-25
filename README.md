@@ -1,5 +1,7 @@
 # DuckDeck
 
+[![Controlli](https://github.com/DuckF0rge/duckdeck/actions/workflows/controlli.yml/badge.svg?branch=main)](https://github.com/DuckF0rge/duckdeck/actions/workflows/controlli.yml)
+
 Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su un vecchio telefono Android (Samsung Galaxy A10) che in futuro dialogherà via Bluetooth con un ESP32.
 
 ## Cosa fa oggi
