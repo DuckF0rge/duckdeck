@@ -8,6 +8,7 @@ Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su
 - Trova i dispositivi tramite ping e connessioni TCP
 - Mostra le porte note aperte e, se il router lo fornisce, il nome
 - Ricorda i dispositivi conosciuti, con un'etichetta scelta da te (tocca un dispositivo)
+- Mette in cima i dispositivi nuovi, cioè quelli che non hai ancora riconosciuto
 - Segnala i servizi da controllare: FTP, Telnet, MQTT senza TLS, ADB via rete
 
 Non richiede il root.

@@ -31,6 +31,12 @@ class Archivio {
   /// L'etichetta del dispositivo, o null se non è conosciuto.
   String? etichetta(Dispositivo d) => _noti[d.chiave];
 
+  /// I dispositivi non ancora conosciuti, escluso il telefono stesso.
+  List<Dispositivo> nuovi(Iterable<Dispositivo> trovati, {String? mioIp}) => [
+    for (final d in trovati)
+      if (d.ip != mioIp && etichetta(d) == null) d,
+  ];
+
   void ricorda(Dispositivo d, String etichetta) => _noti[d.chiave] = etichetta;
 
   void dimentica(Dispositivo d) => _noti.remove(d.chiave);

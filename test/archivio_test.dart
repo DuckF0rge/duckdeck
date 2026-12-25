@@ -35,6 +35,27 @@ void main() {
     expect(archivio.etichetta(dispositivo('192.168.1.20')), 'Stampante');
   });
 
+  test('i nuovi escludono i conosciuti e il telefono stesso', () {
+    final telefono = dispositivo('192.168.1.5');
+    final tv = dispositivo('192.168.1.10', 'tv.lan');
+    final intruso = dispositivo('192.168.1.99');
+    final archivio = Archivio()..ricorda(tv, 'TV salotto');
+
+    expect(
+      archivio.nuovi([telefono, tv, intruso], mioIp: '192.168.1.5'),
+      [intruso],
+    );
+  });
+
+  test('un dispositivo dimenticato torna nuovo', () {
+    final tv = dispositivo('192.168.1.10', 'tv.lan');
+    final archivio = Archivio()
+      ..ricorda(tv, 'TV salotto')
+      ..dimentica(tv);
+
+    expect(archivio.nuovi([tv]), [tv]);
+  });
+
   test('dimenticare toglie il dispositivo', () {
     final d = dispositivo('192.168.1.20');
     final archivio = Archivio()

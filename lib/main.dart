@@ -73,6 +73,44 @@ class _PaginaReteState extends State<PaginaRete> {
         archivio.ricorda(d, scelta);
       }
     });
+    await _salva(archivio);
+  }
+
+  /// Utile al primo avvio, quando tutta la casa risulta nuova.
+  Future<void> _ricordaTutti(
+    List<Dispositivo> nuovi,
+    Archivio archivio,
+  ) async {
+    final conferma = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Segnare ${nuovi.length} dispositivi come conosciuti?'),
+        content: const Text(
+          'Fallo solo se li riconosci tutti: non verranno più segnalati.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Annulla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Conferma'),
+          ),
+        ],
+      ),
+    );
+    if (conferma != true || !mounted) return;
+
+    setState(() {
+      for (final d in nuovi) {
+        archivio.ricorda(d, d.nome ?? d.ip);
+      }
+    });
+    await _salva(archivio);
+  }
+
+  Future<void> _salva(Archivio archivio) async {
     try {
       await archivio.salva();
     } catch (e) {
@@ -118,6 +156,15 @@ class _PaginaReteState extends State<PaginaRete> {
 
   @override
   Widget build(BuildContext context) {
+    final archivio = _archivio;
+    final nuovi =
+        archivio?.nuovi(_trovati, mioIp: _mioIp) ?? const <Dispositivo>[];
+    // I nuovi in cima, poi tutti gli altri.
+    final ordinati = [
+      ...nuovi,
+      ..._trovati.where((d) => !nuovi.contains(d)),
+    ];
+
     return Scaffold(
       appBar: AppBar(title: const Text('DuckDeck · Rete')),
       body: Column(
@@ -127,11 +174,24 @@ class _PaginaReteState extends State<PaginaRete> {
             child: Text(_messaggio),
           ),
           if (_inCorso) LinearProgressIndicator(value: _progresso),
+          if (archivio != null && nuovi.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.new_releases, color: Colors.amber),
+              title: Text('Dispositivi nuovi: ${nuovi.length}'),
+              subtitle: const Text('Tocca quelli che riconosci'),
+              trailing: TextButton(
+                onPressed: _inCorso
+                    ? null
+                    : () => _ricordaTutti(nuovi, archivio),
+                child: const Text('Li conosco tutti'),
+              ),
+            ),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.only(bottom: 88),
-              itemCount: _trovati.length,
-              itemBuilder: (context, i) => _riga(_trovati[i]),
+              itemCount: ordinati.length,
+              itemBuilder: (context, i) =>
+                  _riga(ordinati[i], nuovo: i < nuovi.length),
             ),
           ),
         ],
@@ -144,7 +204,7 @@ class _PaginaReteState extends State<PaginaRete> {
     );
   }
 
-  Widget _riga(Dispositivo d) {
+  Widget _riga(Dispositivo d, {required bool nuovo}) {
     final attenzione = d.porteAperte.any(porteDaControllare.contains);
     final archivio = _archivio;
     final etichetta = archivio?.etichetta(d);
@@ -162,9 +222,11 @@ class _PaginaReteState extends State<PaginaRete> {
       title: Text(titolo),
       subtitle: Text('${d.ip}\n$servizi'),
       isThreeLine: true,
-      trailing: etichetta == null
-          ? null
-          : const Icon(Icons.verified_user, semanticLabel: 'Conosciuto'),
+      trailing: nuovo
+          ? const Text('NUOVO', style: TextStyle(color: Colors.amber))
+          : etichetta != null
+          ? const Icon(Icons.verified_user, semanticLabel: 'Conosciuto')
+          : null,
       onTap: mio || archivio == null ? null : () => _modifica(d, archivio),
     );
   }
