@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'archivio.dart';
 import 'scanner.dart';
 
 void main() => runApp(const DuckDeck());
@@ -33,8 +34,51 @@ class _PaginaReteState extends State<PaginaRete> {
 
   String _messaggio = 'Premi Scansiona per cercare sul tuo Wi-Fi';
   String? _mioIp;
+  Archivio? _archivio;
   double _progresso = 0;
   bool _inCorso = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _caricaArchivio();
+  }
+
+  Future<void> _caricaArchivio() async {
+    try {
+      final archivio = await Archivio.carica();
+      if (mounted) setState(() => _archivio = archivio);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _messaggio = 'Dispositivi salvati non leggibili: $e');
+      }
+    }
+  }
+
+  Future<void> _modifica(Dispositivo d, Archivio archivio) async {
+    final etichetta = archivio.etichetta(d);
+    final scelta = await showDialog<String>(
+      context: context,
+      builder: (_) => FinestraEtichetta(
+        iniziale: etichetta ?? d.nome ?? '',
+        conosciuto: etichetta != null,
+      ),
+    );
+    if (scelta == null || !mounted) return;
+
+    setState(() {
+      if (scelta.isEmpty) {
+        archivio.dimentica(d);
+      } else {
+        archivio.ricorda(d, scelta);
+      }
+    });
+    try {
+      await archivio.salva();
+    } catch (e) {
+      if (mounted) setState(() => _messaggio = 'Salvataggio non riuscito: $e');
+    }
+  }
 
   Future<void> _avvia() async {
     setState(() {
@@ -102,7 +146,10 @@ class _PaginaReteState extends State<PaginaRete> {
 
   Widget _riga(Dispositivo d) {
     final attenzione = d.porteAperte.any(porteDaControllare.contains);
-    final titolo = d.ip == _mioIp ? 'Questo telefono' : (d.nome ?? d.ip);
+    final archivio = _archivio;
+    final etichetta = archivio?.etichetta(d);
+    final mio = d.ip == _mioIp;
+    final titolo = mio ? 'Questo telefono' : (etichetta ?? d.nome ?? d.ip);
     final servizi = d.porteAperte.isEmpty
         ? 'Nessuna porta aperta tra quelle controllate'
         : d.porteAperte.map((p) => '$p ${porteNote[p]}').join(', ');
@@ -115,6 +162,69 @@ class _PaginaReteState extends State<PaginaRete> {
       title: Text(titolo),
       subtitle: Text('${d.ip}\n$servizi'),
       isThreeLine: true,
+      trailing: etichetta == null
+          ? null
+          : const Icon(Icons.verified_user, semanticLabel: 'Conosciuto'),
+      onTap: mio || archivio == null ? null : () => _modifica(d, archivio),
+    );
+  }
+}
+
+/// Chiede l'etichetta di un dispositivo. Restituisce il testo da salvare,
+/// una stringa vuota per dimenticarlo, null se si annulla.
+class FinestraEtichetta extends StatefulWidget {
+  const FinestraEtichetta({
+    super.key,
+    required this.iniziale,
+    required this.conosciuto,
+  });
+
+  final String iniziale;
+  final bool conosciuto;
+
+  @override
+  State<FinestraEtichetta> createState() => _FinestraEtichettaState();
+}
+
+class _FinestraEtichettaState extends State<FinestraEtichetta> {
+  late final _testo = TextEditingController(text: widget.iniziale);
+
+  @override
+  void dispose() {
+    _testo.dispose();
+    super.dispose();
+  }
+
+  void _conferma() {
+    final etichetta = _testo.text.trim();
+    if (etichetta.isNotEmpty) Navigator.pop(context, etichetta);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Dispositivo conosciuto'),
+      content: TextField(
+        controller: _testo,
+        autofocus: true,
+        decoration: const InputDecoration(
+          labelText: 'Come lo chiami?',
+          hintText: 'Es. TV salotto',
+        ),
+        onSubmitted: (_) => _conferma(),
+      ),
+      actions: [
+        if (widget.conosciuto)
+          TextButton(
+            onPressed: () => Navigator.pop(context, ''),
+            child: const Text('Dimentica'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(onPressed: _conferma, child: const Text('Salva')),
+      ],
     );
   }
 }

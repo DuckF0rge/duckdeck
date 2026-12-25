@@ -33,6 +33,10 @@ class Dispositivo {
   final String ip;
   final String? nome;
   final List<int> porteAperte;
+
+  /// Come riconosciamo il dispositivo tra una scansione e l'altra: dal nome
+  /// se c'è, altrimenti dall'IP (che però il router può riassegnare).
+  String get chiave => nome != null ? 'nome:$nome' : 'ip:$ip';
 }
 
 class ScannerRete {
