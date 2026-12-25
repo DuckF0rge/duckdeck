@@ -15,7 +15,7 @@ Non richiede il root.
 
 ## Roadmap
 
-- [ ] Guardiano di rete: dispositivi conosciuti e avviso sui nuovi
+- [x] Guardiano di rete: dispositivi conosciuti e avviso sui nuovi (v0.1.0)
 - [ ] Cerca-dispositivi BLE
 - [ ] Telecomando infrarossi con ESP32
 - [ ] Controllo tessere RFID
