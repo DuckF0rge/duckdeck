@@ -1,17 +1,34 @@
-# duckdeck
+# DuckDeck
 
-A new Flutter project.
+Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su un vecchio telefono Android (Samsung Galaxy A10) che in futuro dialogherà via Bluetooth con un ESP32.
 
-## Getting Started
+## Cosa fa oggi
 
-This project is a starting point for a Flutter application.
+- Scansiona la rete Wi-Fi locale (assume una /24)
+- Trova i dispositivi tramite ping e connessioni TCP
+- Mostra le porte note aperte e, se il router lo fornisce, il nome
+- Segnala i servizi da controllare: FTP, Telnet, MQTT senza TLS, ADB via rete
 
-A few resources to get you started if this is your first Flutter project:
+Non richiede il root.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Roadmap
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- [ ] Guardiano di rete: dispositivi conosciuti e avviso sui nuovi
+- [ ] Cerca-dispositivi BLE
+- [ ] Telecomando infrarossi con ESP32
+- [ ] Controllo tessere RFID
+- [ ] Tastiera automatica con ESP32-S3
+- [ ] MAC address e produttore (richiede il root)
+
+## Avvio
+
+Serve Flutter e un telefono con il debug USB attivo.
+
+```
+flutter pub get
+flutter run
+```
+
+## Uso responsabile
+
+Usa DuckDeck solo su reti e dispositivi tuoi, o per i quali hai il permesso esplicito.
