@@ -12,8 +12,11 @@ Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su
 - Ricorda i dispositivi conosciuti, con un'etichetta scelta da te (tocca un dispositivo)
 - Mette in cima i dispositivi nuovi, cioè quelli che non hai ancora riconosciuto
 - Segnala i servizi da controllare: FTP, Telnet, MQTT senza TLS, ADB via rete
+- Elenca i dispositivi Bluetooth Low Energy vicini, dal segnale più forte al più debole
 
 Non richiede il root.
+
+Su Android 11 e precedenti la ricerca Bluetooth richiede il permesso di posizione e la posizione attiva: DuckDeck non legge né salva dove ti trovi.
 
 ## Roadmap
 
