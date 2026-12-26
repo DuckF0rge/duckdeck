@@ -2,8 +2,15 @@ import 'dart:async';
 
 import 'package:universal_ble/universal_ble.dart';
 
+import 'tracker.dart';
+
 class DispositivoBle {
-  const DispositivoBle({required this.id, this.nome, this.segnale});
+  const DispositivoBle({
+    required this.id,
+    this.nome,
+    this.segnale,
+    this.tracker,
+  });
 
   /// L'indirizzo Bluetooth. Molti dispositivi lo cambiano di continuo per
   /// privacy, quindi non basta a riconoscerli nel tempo.
@@ -12,6 +19,11 @@ class DispositivoBle {
 
   /// Potenza del segnale in dBm: più è vicina a zero, più è forte.
   final int? segnale;
+
+  /// Valorizzato se l'annuncio è quello tipico di un localizzatore.
+  final Tracker? tracker;
+
+  String get titolo => nome ?? tracker?.tipo ?? 'Senza nome';
 
   /// Stima grossolana: muri, corpo e modello falsano molto la distanza.
   String get vicinanza {
@@ -29,20 +41,36 @@ class ElencoBle {
 
   int get quanti => _perId.length;
 
+  /// Quanti possibili localizzatori ci sono.
+  int get tracker => _perId.values.where((d) => d.tracker != null).length;
+
   /// Non tutti gli annunci contengono il nome: se manca, tiene l'ultimo visto.
-  void aggiorna({required String id, String? nome, int? segnale}) {
+  void aggiorna({
+    required String id,
+    String? nome,
+    int? segnale,
+    Tracker? tracker,
+  }) {
     final prima = _perId[id];
     _perId[id] = DispositivoBle(
       id: id,
       nome: nome == null || nome.isEmpty ? prima?.nome : nome,
       segnale: segnale ?? prima?.segnale,
+      tracker: tracker ?? prima?.tracker,
     );
   }
 
-  /// Dal segnale più forte al più debole.
+  /// Prima i possibili localizzatori, poi dal segnale più forte al più debole.
   List<DispositivoBle> get ordinati =>
       _perId.values.toList()
-        ..sort((a, b) => (b.segnale ?? -999).compareTo(a.segnale ?? -999));
+        ..sort(_confronta);
+
+  static int _confronta(DispositivoBle a, DispositivoBle b) {
+    if ((a.tracker == null) != (b.tracker == null)) {
+      return a.tracker != null ? -1 : 1;
+    }
+    return (b.segnale ?? -999).compareTo(a.segnale ?? -999);
+  }
 }
 
 /// L'unico punto dell'app che parla con la libreria Bluetooth.
@@ -61,7 +89,18 @@ class ScannerBle {
     await _ascolto?.cancel();
     _ascolto = UniversalBle.scanStream.listen(
       (d) => suAnnuncio(
-        DispositivoBle(id: d.deviceId, nome: d.name, segnale: d.rssi),
+        DispositivoBle(
+          id: d.deviceId,
+          nome: d.name,
+          segnale: d.rssi,
+          tracker: riconosciTracker(
+            produttore: {
+              for (final m in d.manufacturerDataList) m.companyId: m.payload,
+            },
+            datiServizio: d.serviceData,
+            servizi: d.services,
+          ),
+        ),
       ),
     );
     // Ascolto continuo: consuma di più, ma il segnale si aggiorna in fretta.

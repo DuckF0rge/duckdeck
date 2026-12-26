@@ -77,7 +77,7 @@ class _PaginaCercaState extends State<PaginaCerca> {
     final perso = _daUltimoAnnuncio.elapsed > _silenzioMassimo;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.dispositivo.nome ?? 'Senza nome')),
+      appBar: AppBar(title: Text(widget.dispositivo.titolo)),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

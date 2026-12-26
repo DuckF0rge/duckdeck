@@ -55,7 +55,12 @@ class _PaginaBleState extends State<PaginaBle> {
         return;
       }
       await _scanner.avvia(
-        (a) => _elenco.aggiorna(id: a.id, nome: a.nome, segnale: a.segnale),
+        (a) => _elenco.aggiorna(
+          id: a.id,
+          nome: a.nome,
+          segnale: a.segnale,
+          tracker: a.tracker,
+        ),
       );
     } catch (e) {
       _concludi('Errore: $e');
@@ -128,6 +133,14 @@ class _PaginaBleState extends State<PaginaBle> {
             child: Text(_messaggio),
           ),
           if (_inCorso) const LinearProgressIndicator(),
+          if (_elenco.tracker > 0)
+            ListTile(
+              leading: const Icon(Icons.warning_amber, color: Colors.orange),
+              title: Text('Possibili localizzatori: ${_elenco.tracker}'),
+              subtitle: const Text(
+                'Sono qui vicino, non è detto che ti stiano seguendo',
+              ),
+            ),
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.only(bottom: 88),
@@ -148,10 +161,17 @@ class _PaginaBleState extends State<PaginaBle> {
 
   Widget _riga(DispositivoBle d) {
     final segnale = d.segnale;
+    final tracker = d.tracker;
     return ListTile(
-      leading: const Icon(Icons.bluetooth),
-      title: Text(d.nome ?? 'Senza nome'),
-      subtitle: Text('${d.id}\n${d.vicinanza}'),
+      leading: tracker == null
+          ? const Icon(Icons.bluetooth)
+          : const Icon(Icons.my_location, color: Colors.orange),
+      title: Text(d.titolo),
+      subtitle: Text(
+        tracker == null
+            ? '${d.id}\n${d.vicinanza}'
+            : '${tracker.tipo}, ${tracker.stato}\n${d.vicinanza}',
+      ),
       isThreeLine: true,
       trailing: segnale == null ? null : Text('$segnale dBm'),
       onTap: () => _cerca(d),
