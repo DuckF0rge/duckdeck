@@ -13,6 +13,7 @@ Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su
 - Mette in cima i dispositivi nuovi, cioè quelli che non hai ancora riconosciuto
 - Segnala i servizi da controllare: FTP, Telnet, MQTT senza TLS, ADB via rete
 - Elenca i dispositivi Bluetooth Low Energy vicini, dal segnale più forte al più debole
+- Ti guida verso un dispositivo Bluetooth seguendo il segnale (toccalo nella lista)
 
 Non richiede il root.
 

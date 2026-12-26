@@ -56,13 +56,20 @@ class ScannerBle {
       await UniversalBle.getBluetoothAvailabilityState() ==
       AvailabilityState.poweredOn;
 
-  /// Avvia la ricerca: i risultati finiscono in [elenco] finché non si ferma.
-  Future<void> avvia(ElencoBle elenco) async {
+  /// Avvia la ricerca e chiama [suAnnuncio] a ogni annuncio ricevuto.
+  Future<void> avvia(void Function(DispositivoBle) suAnnuncio) async {
     await _ascolto?.cancel();
     _ascolto = UniversalBle.scanStream.listen(
-      (d) => elenco.aggiorna(id: d.deviceId, nome: d.name, segnale: d.rssi),
+      (d) => suAnnuncio(
+        DispositivoBle(id: d.deviceId, nome: d.name, segnale: d.rssi),
+      ),
     );
-    await UniversalBle.startScan();
+    // Ascolto continuo: consuma di più, ma il segnale si aggiorna in fretta.
+    await UniversalBle.startScan(
+      platformConfig: PlatformConfig(
+        android: AndroidOptions(scanMode: AndroidScanMode.lowLatency),
+      ),
+    );
   }
 
   Future<void> ferma() async {

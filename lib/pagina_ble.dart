@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'bluetooth.dart';
+import 'pagina_cerca.dart';
 
 /// Scheda "Bluetooth": i dispositivi BLE nelle vicinanze.
 class PaginaBle extends StatefulWidget {
@@ -53,7 +54,9 @@ class _PaginaBleState extends State<PaginaBle> {
         _concludi('Accendi il Bluetooth e riprova');
         return;
       }
-      await _scanner.avvia(_elenco);
+      await _scanner.avvia(
+        (a) => _elenco.aggiorna(id: a.id, nome: a.nome, segnale: a.segnale),
+      );
     } catch (e) {
       _concludi('Errore: $e');
       return;
@@ -89,6 +92,17 @@ class _PaginaBleState extends State<PaginaBle> {
           ? 'Nessun dispositivo. Controlla che la Posizione del telefono sia '
                 'attiva e riprova tra mezzo minuto'
           : 'Trovati ${_elenco.quanti} dispositivi',
+    );
+  }
+
+  /// Apre la ricerca guidata. Prima ferma la scansione della lista, perché
+  /// Android ne condivide una sola per tutta l'app.
+  Future<void> _cerca(DispositivoBle d) async {
+    if (_orologio != null) await _ferma();
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => PaginaCerca(dispositivo: d)),
     );
   }
 
@@ -140,6 +154,7 @@ class _PaginaBleState extends State<PaginaBle> {
       subtitle: Text('${d.id}\n${d.vicinanza}'),
       isThreeLine: true,
       trailing: segnale == null ? null : Text('$segnale dBm'),
+      onTap: () => _cerca(d),
     );
   }
 }
