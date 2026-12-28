@@ -2,7 +2,7 @@
 
 [![Controlli](https://github.com/DuckF0rge/duckdeck/actions/workflows/controlli.yml/badge.svg?branch=main)](https://github.com/DuckF0rge/duckdeck/actions/workflows/controlli.yml)
 
-Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su un vecchio telefono Android (Samsung Galaxy A10) che in futuro dialogherà via Bluetooth con un ESP32.
+Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su un vecchio telefono Android (Samsung Galaxy A10) che dialoga via Bluetooth con una ESP32-S3.
 
 ## Cosa fa oggi
 
@@ -15,6 +15,7 @@ Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su
 - Elenca i dispositivi Bluetooth Low Energy vicini, dal segnale più forte al più debole
 - Ti guida verso un dispositivo Bluetooth seguendo il segnale (toccalo nella lista)
 - Evidenzia i possibili localizzatori vicini (AirTag, SmartTag, Tile e altri); indica la presenza, non se ti seguono
+- Si collega via Bluetooth alla ESP32-S3 e ne comanda il LED
 
 Non richiede il root.
 
