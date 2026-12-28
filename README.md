@@ -38,6 +38,14 @@ flutter pub get
 flutter run
 ```
 
+## Firmware ESP32
+
+In `firmware/` c'è il progetto PlatformIO per la ESP32-S3. Per ora espone un servizio Bluetooth con cui accendere e spegnere il LED della scheda. **Non è ancora protetto**: chiunque sia nelle vicinanze può collegarsi.
+
+```
+pio run -d firmware -t upload
+```
+
 ## Uso responsabile
 
 Usa DuckDeck solo su reti e dispositivi tuoi, o per i quali hai il permesso esplicito.
