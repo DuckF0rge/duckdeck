@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'pagina_ble.dart';
+import 'pagina_esp32.dart';
 import 'pagina_rete.dart';
 
 void main() => runApp(const DuckDeck());
@@ -38,7 +39,7 @@ class _SchedeState extends State<Schede> {
       // IndexedStack tiene vive le schede: cambiando non si perdono i risultati.
       body: IndexedStack(
         index: _scheda,
-        children: const [PaginaRete(), PaginaBle()],
+        children: const [PaginaRete(), PaginaBle(), PaginaEsp32()],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _scheda,
@@ -46,6 +47,7 @@ class _SchedeState extends State<Schede> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.wifi), label: 'Rete'),
           NavigationDestination(icon: Icon(Icons.bluetooth), label: 'Bluetooth'),
+          NavigationDestination(icon: Icon(Icons.memory), label: 'ESP32'),
         ],
       ),
     );
