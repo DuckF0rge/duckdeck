@@ -23,7 +23,7 @@ Su Android 11 e precedenti la ricerca Bluetooth richiede il permesso di posizion
 ## Roadmap
 
 - [x] Guardiano di rete: dispositivi conosciuti e avviso sui nuovi (v0.1.0)
-- [ ] Cerca-dispositivi BLE
+- [x] Bluetooth: scansione, ricerca guidata e avviso sui tracker (v0.2.0)
 - [ ] Telecomando infrarossi con ESP32
 - [ ] Controllo tessere RFID
 - [ ] Tastiera automatica con ESP32-S3
