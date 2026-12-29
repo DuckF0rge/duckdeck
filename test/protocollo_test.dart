@@ -18,6 +18,11 @@ void main() {
       firmware,
       contains('kTestoMax = ${Protocollo.testoMassimo};'),
     );
+    expect(firmware, contains('kTessera = 0x03'));
+    expect(Protocollo.codiceTessera, 0x03);
+    for (final e in EsitoLettura.values) {
+      expect(firmware, contains('${e.name} = ${e.index}'));
+    }
     for (final e in EsitoTesto.values) {
       expect(firmware, contains('${e.name} = ${e.index}'));
     }
@@ -46,6 +51,24 @@ void main() {
     expect(Protocollo.leggiEsito([0x02, 3]), EsitoTesto.rifiutato);
     expect(Protocollo.leggiEsito([0x02, 4]), isNull);
     expect(Protocollo.leggiEsito([0x01, 0]), isNull);
+  });
+
+  test('legge la risposta su una tessera', () {
+    final trovata = Protocollo.leggiTessera([3, 0, 0x03, 0x44, 0x20, 4, 0xa1]);
+
+    expect(trovata?.$1, EsitoLettura.trovata);
+    expect(trovata?.$2?.atqa, 0x0344);
+    expect(trovata?.$2?.sak, 0x20);
+    expect(trovata?.$2?.uid, [4, 0xa1]);
+    expect(Protocollo.leggiTessera([3, 1])?.$1, EsitoLettura.nessuna);
+    expect(Protocollo.leggiTessera([3, 1])?.$2, isNull);
+  });
+
+  test('scarta le risposte incomplete o sconosciute', () {
+    expect(Protocollo.leggiTessera([3, 0, 0, 4, 8]), isNull);
+    expect(Protocollo.leggiTessera([3, 9]), isNull);
+    expect(Protocollo.leggiTessera([3]), isNull);
+    expect(Protocollo.leggiTessera([1, 0]), isNull);
   });
 
   test('legge lo stato e scarta i messaggi non previsti', () {

@@ -7,6 +7,7 @@
 
 #include "protocollo.h"
 #include "tastiera.h"
+#include "tessere.h"
 
 #ifndef CONFIG_NIMBLE_ENABLED
 #error "Questo firmware usa le funzioni di sicurezza di NimBLE"
@@ -23,6 +24,10 @@ struct Testo {
 };
 QueueHandle_t testi = nullptr;
 std::atomic<bool> testoRifiutato{false};
+std::atomic<bool> letturaRichiesta{false};
+
+// Per quanto aspettare che venga avvicinata una tessera.
+constexpr uint32_t kAttesaTesseraMs = 10000;
 
 BLECharacteristic* stato = nullptr;
 bool ledAttuale = false;
@@ -70,6 +75,8 @@ class Comandi : public BLECharacteristicCallbacks {
       ledRichiesto = acceso;
     } else if (protocollo::eTesto(dati, lunghezza)) {
       accoda(dati + 1, lunghezza - 1);
+    } else if (protocollo::eLettura(dati, lunghezza)) {
+      letturaRichiesta = true;
     } else {
       Serial.println("Comando non valido, ignorato");
     }
@@ -99,13 +106,30 @@ void impostaLed(bool acceso) {
   Serial.println(acceso ? "LED acceso" : "LED spento");
 }
 
-void comunica(protocollo::Esito esito) {
-  const uint8_t messaggio[] = {protocollo::kTesto, uint8_t(esito)};
-  stato->setValue(messaggio, sizeof(messaggio));
+void rispondi(const uint8_t* messaggio, size_t lunghezza) {
+  stato->setValue(messaggio, lunghezza);
   stato->notify();
-  // Chi si collega dopo legge lo stato del LED, non l'ultimo testo.
+  // Chi si collega dopo legge lo stato del LED, non l'ultima risposta.
   const uint8_t led[] = {protocollo::kLed, uint8_t(ledAttuale ? 1 : 0)};
   stato->setValue(led, sizeof(led));
+}
+
+void comunica(protocollo::Esito esito) {
+  const uint8_t messaggio[] = {protocollo::kTesto, uint8_t(esito)};
+  rispondi(messaggio, sizeof(messaggio));
+}
+
+void comunica(protocollo::Lettura esito, const tessere::Tessera& t = {}) {
+  uint8_t messaggio[5 + sizeof(t.uid)] = {protocollo::kTessera, uint8_t(esito)};
+  size_t lunghezza = 2;
+  if (esito == protocollo::Lettura::trovata) {
+    messaggio[2] = t.atqa[1];
+    messaggio[3] = t.atqa[0];
+    messaggio[4] = t.sak;
+    memcpy(messaggio + 5, t.uid, t.lunghezzaUid);
+    lunghezza = 5 + t.lunghezzaUid;
+  }
+  rispondi(messaggio, lunghezza);
 }
 
 // Per interrompere la scrittura: premere BOOT, o scollegare il telefono.
@@ -128,6 +152,34 @@ void controllaTesti() {
   Serial.printf("Testo di %u caratteri, esito %u\n", unsigned(testo.lunghezza),
                 unsigned(esito));
   comunica(esito);
+}
+
+void controllaTessere() {
+  static bool inCorso = false;
+  static uint32_t inizio = 0;
+  if (letturaRichiesta.exchange(false) && !inCorso) {
+    if (!tessere::accendi()) {
+      Serial.println("Lettore RC522 non trovato");
+      comunica(protocollo::Lettura::senzaLettore);
+      return;
+    }
+    inCorso = true;
+    inizio = millis();
+  }
+  if (!inCorso) return;
+
+  tessere::Tessera t = {};
+  if (tessere::cerca(t)) {
+    // Nel registro va il tipo, mai il numero della tessera.
+    Serial.printf("Tessera letta, SAK %02x\n", t.sak);
+    comunica(protocollo::Lettura::trovata, t);
+  } else if (!telefonoCollegato || millis() - inizio > kAttesaTesseraMs) {
+    comunica(protocollo::Lettura::nessuna);
+  } else {
+    return;
+  }
+  inCorso = false;
+  tessere::spegni();
 }
 
 void proteggi() {
@@ -168,6 +220,7 @@ void setup() {
   pinMode(kPulsante, INPUT_PULLUP);
   testi = xQueueCreate(1, sizeof(Testo));
   tastiera::avvia();
+  tessere::avvia();
 
   BLEDevice::init("DuckDeck");
   proteggi();
@@ -200,6 +253,7 @@ void loop() {
   const bool richiesto = ledRichiesto;
   if (richiesto != ledAttuale) impostaLed(richiesto);
   controllaTesti();
+  controllaTessere();
   controllaPulsante();
   delay(10);
 }

@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'tessera.dart';
+
 /// Com'è andata la scrittura di un testo. L'ordine è quello del firmware.
 enum EsitoTesto {
   scritto('Testo scritto'),
@@ -8,6 +10,17 @@ enum EsitoTesto {
   rifiutato('Testo rifiutato dalla scheda');
 
   const EsitoTesto(this.descrizione);
+
+  final String descrizione;
+}
+
+/// Com'è andata la lettura di una tessera. L'ordine è quello del firmware.
+enum EsitoLettura {
+  trovata('Tessera letta'),
+  nessuna('Nessuna tessera vicino al lettore'),
+  senzaLettore('Lettore RC522 non trovato: controlla i fili');
+
+  const EsitoLettura(this.descrizione);
 
   final String descrizione;
 }
@@ -21,6 +34,7 @@ abstract final class Protocollo {
 
   static const codiceLed = 0x01;
   static const codiceTesto = 0x02;
+  static const codiceTessera = 0x03;
   static const testoMassimo = 200;
 
   static Uint8List comandoLed(bool acceso) =>
@@ -49,6 +63,23 @@ abstract final class Protocollo {
   /// Da usare solo se [erroreTesto] è null.
   static Uint8List comandoTesto(String testo) =>
       Uint8List.fromList([codiceTesto, ...testo.codeUnits]);
+
+  static Uint8List comandoTessera() => Uint8List.fromList([codiceTessera]);
+
+  /// L'esito di una lettura, con la tessera solo se è stata trovata.
+  static (EsitoLettura, Tessera?)? leggiTessera(List<int> dati) {
+    if (dati.length < 2 || dati[0] != codiceTessera) return null;
+    if (dati[1] >= EsitoLettura.values.length) return null;
+    final esito = EsitoLettura.values[dati[1]];
+    if (esito != EsitoLettura.trovata) return (esito, null);
+    if (dati.length < 6) return null;
+    final tessera = Tessera(
+      atqa: dati[2] << 8 | dati[3],
+      sak: dati[4],
+      uid: dati.sublist(5),
+    );
+    return (esito, tessera);
+  }
 
   static EsitoTesto? leggiEsito(List<int> dati) {
     if (dati.length != 2 || dati[0] != codiceTesto) return null;

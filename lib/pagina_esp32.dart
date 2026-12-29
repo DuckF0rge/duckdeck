@@ -5,6 +5,8 @@ import 'elenco_frasi.dart';
 import 'esp32.dart';
 import 'frasi.dart';
 import 'protocollo.dart';
+import 'riquadro_tessera.dart';
+import 'tessera.dart';
 
 enum _Fase { scollegata, attesa, collegata }
 
@@ -33,6 +35,14 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
       setState(() => _scrive = false);
       _avvisa(esito.descrizione);
     },
+    suTessera: (esito, tessera) {
+      if (!mounted) return;
+      setState(() {
+        _legge = false;
+        _tessera = tessera;
+      });
+      if (tessera == null) _avvisa(esito.descrizione);
+    },
     suCaduta: () => _passa(_Fase.scollegata, 'Collegamento interrotto'),
   );
 
@@ -43,6 +53,10 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
 
   /// true da quando si tocca un testo a quando la scheda risponde.
   bool _scrive = false;
+
+  /// true da quando si preme Leggi a quando la scheda risponde.
+  bool _legge = false;
+  Tessera? _tessera;
 
   @override
   void initState() {
@@ -77,6 +91,7 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
     setState(() {
       _fase = fase;
       _scrive = false;
+      _legge = false;
       _messaggio = messaggio;
     });
   }
@@ -137,6 +152,20 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
     }
   }
 
+  Future<void> _leggi() async {
+    setState(() {
+      _legge = true;
+      _tessera = null;
+    });
+    try {
+      await _scheda.leggiTessera();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _legge = false);
+      _avvisa('Lettura non riuscita: $e');
+    }
+  }
+
   void _avvisa(String testo) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -163,6 +192,11 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
             // Si sposta solo quando la scheda conferma, non quando si tocca.
             value: collegata && _led,
             onChanged: collegata ? _comanda : null,
+          ),
+          RiquadroTessera(
+            tessera: _tessera,
+            inLettura: _legge,
+            suLeggi: collegata && !_legge ? _leggi : null,
           ),
           ElencoFrasi(suScrivi: collegata && !_scrive ? _scrivi : null),
           if (_abbinata)
