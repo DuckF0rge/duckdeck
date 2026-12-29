@@ -14,9 +14,14 @@ constexpr char kStato[] = "47f0a916-e4e5-4086-9920-5f4882b72158";
 constexpr uint8_t kLed = 0x01;    // [kLed, 0 o 1]
 constexpr uint8_t kTesto = 0x02;  // [kTesto, caratteri...]
 constexpr size_t kTestoMax = 200;
+constexpr uint8_t kTessera = 0x03;  // [kTessera]
 
 // La risposta a un testo e' [kTesto, esito].
 enum class Esito : uint8_t { scritto = 0, nessunPc = 1, interrotto = 2, rifiutato = 3 };
+
+// La risposta a una lettura e' [kTessera, esito] e, se trovata,
+// [atqa alto, atqa basso, sak, numero della tessera...].
+enum class Lettura : uint8_t { trovata = 0, nessuna = 1, senzaLettore = 2 };
 
 // Legge un comando per il LED. Restituisce false se il messaggio non e'
 // esattamente quello previsto: tutto cio' che arriva via radio va controllato.
@@ -29,6 +34,10 @@ inline bool leggiLed(const uint8_t* dati, size_t lunghezza, bool& acceso) {
 
 inline bool eTesto(const uint8_t* dati, size_t lunghezza) {
   return dati != nullptr && lunghezza >= 1 && dati[0] == kTesto;
+}
+
+inline bool eLettura(const uint8_t* dati, size_t lunghezza) {
+  return dati != nullptr && lunghezza == 1 && dati[0] == kTessera;
 }
 
 // Accetta solo caratteri stampabili ASCII, a capo e tabulazione: niente tasti

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 
 import 'protocollo.dart';
+import 'tessera.dart';
 
 /// Il collegamento Bluetooth con la scheda ESP32.
 class Esp32 {
@@ -13,6 +14,7 @@ class Esp32 {
     required this.suNuovoTentativo,
     required this.suLed,
     required this.suEsito,
+    required this.suTessera,
     required this.suCaduta,
   });
 
@@ -30,6 +32,9 @@ class Esp32 {
 
   /// Chiamata quando la scheda dice com'è andata la scrittura di un testo.
   final void Function(EsitoTesto) suEsito;
+
+  /// Chiamata alla fine di una lettura, con la tessera se è stata trovata.
+  final void Function(EsitoLettura, Tessera?) suTessera;
 
   /// Chiamata se il collegamento si interrompe senza averlo chiesto.
   final void Function() suCaduta;
@@ -149,6 +154,8 @@ class Esp32 {
     if (acceso != null) suLed(acceso);
     final esito = Protocollo.leggiEsito(dati);
     if (esito != null) suEsito(esito);
+    final lettura = Protocollo.leggiTessera(dati);
+    if (lettura != null) suTessera(lettura.$1, lettura.$2);
   }
 
   /// Chiede di accendere o spegnere. La conferma arriva da [suLed].
@@ -156,6 +163,9 @@ class Esp32 {
 
   /// Chiede di scrivere sul PC. Com'è andata lo dice [suEsito].
   Future<void> scrivi(String testo) => _invia(Protocollo.comandoTesto(testo));
+
+  /// Chiede di leggere una tessera. Il risultato arriva da [suTessera].
+  Future<void> leggiTessera() => _invia(Protocollo.comandoTessera());
 
   Future<void> _invia(Uint8List messaggio) async {
     final id = _id;

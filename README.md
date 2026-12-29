@@ -17,6 +17,7 @@ Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su
 - Evidenzia i possibili localizzatori vicini (AirTag, SmartTag, Tile e altri); indica la presenza, non se ti seguono
 - Si collega via Bluetooth alla ESP32-S3 e ne comanda il LED, dopo un abbinamento con codice
 - Fa scrivere alla scheda, come tastiera USB, i testi salvati nell'app
+- Riconosce il tipo di una tessera a 13,56 MHz e dice se è facile da copiare
 
 Non richiede il root.
 
@@ -44,6 +45,8 @@ flutter run
 ## Firmware ESP32
 
 In `firmware/` c'è il progetto PlatformIO per la ESP32-S3. Per ora espone un servizio Bluetooth con cui accendere e spegnere il LED della scheda e farle scrivere testi sul PC.
+
+**Lettore tessere.** Un RC522, alimentato a **3,3 V**: SDA/SS=10, MOSI=11, SCK=12, MISO=13, RST=14. DuckDeck guarda solo come la tessera si presenta: non ne legge il contenuto e non prova chiavi.
 
 **Tastiera.** Collega al PC la porta USB (OTG) della scheda; la UART serve per caricare il firmware e per il monitor seriale. Il layout è quello USA: si cambia in `firmware/src/tastiera.cpp`. Premi BOOT per interrompere la scrittura. La scheda accetta solo testo, non scorciatoie.
 
