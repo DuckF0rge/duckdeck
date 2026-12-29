@@ -1,12 +1,22 @@
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 
 import 'protocollo.dart';
 
 /// Il collegamento Bluetooth con la scheda ESP32.
 class Esp32 {
-  Esp32({required this.suLed, required this.suCaduta});
+  Esp32({
+    required this.suAbbinamento,
+    required this.suLed,
+    required this.suCaduta,
+  });
+
+  static const _voce = 'scheda_esp32';
+
+  /// Chiamata quando Android sta per chiedere il codice di abbinamento.
+  final void Function() suAbbinamento;
 
   /// Chiamata quando la scheda comunica lo stato del LED.
   final void Function(bool acceso) suLed;
@@ -18,9 +28,23 @@ class Esp32 {
   StreamSubscription<bool>? _ascoltoLinea;
   StreamSubscription<List<int>>? _ascoltoStato;
 
+  /// L'indirizzo della scheda abbinata, o null se non ce n'è una.
+  static Future<String?> abbinata() =>
+      SharedPreferencesAsync().getString(_voce);
+
+  /// Scioglie l'abbinamento con la scheda ricordata.
+  static Future<void> dimentica() async {
+    final id = await abbinata();
+    if (id != null) await UniversalBle.unpair(id);
+    await SharedPreferencesAsync().remove(_voce);
+  }
+
   /// Trova la scheda e si collega. Restituisce false se non la trova.
+  ///
+  /// La prima volta si abbina con il codice. Da lì in poi accetta solo quella
+  /// scheda: un'altra che ne copia l'identificativo viene ignorata.
   Future<bool> collega() async {
-    final id = await _trova();
+    final id = await _trova(await abbinata());
     if (id == null) return false;
 
     await UniversalBle.connect(id, timeout: const Duration(seconds: 15));
@@ -36,6 +60,10 @@ class Esp32 {
           android: AndroidDiscoverServicesOptions(clearGattCache: true),
         ),
       );
+      if (await UniversalBle.isPaired(id) != true) {
+        suAbbinamento();
+        await UniversalBle.pair(id, timeout: const Duration(seconds: 60));
+      }
       _ascoltoStato = UniversalBle.characteristicValueStream(
         id,
         Protocollo.stato,
@@ -48,6 +76,7 @@ class Esp32 {
       _ricevi(
         await UniversalBle.read(id, Protocollo.servizio, Protocollo.stato),
       );
+      await SharedPreferencesAsync().setString(_voce, id);
     } catch (_) {
       await scollega();
       rethrow;
@@ -55,11 +84,15 @@ class Esp32 {
     return true;
   }
 
-  /// Cerca una scheda che annuncia il nostro servizio.
-  Future<String?> _trova() async {
+  /// Cerca una scheda che annuncia il nostro servizio. Se [conosciuta] non è
+  /// null, accetta solo quella.
+  Future<String?> _trova(String? conosciuta) async {
     final trovata = Completer<String?>();
     final ascolto = UniversalBle.scanStream.listen((d) {
-      if (!trovata.isCompleted && d.services.contains(Protocollo.servizio)) {
+      final giusta = conosciuta == null || d.deviceId == conosciuta;
+      if (giusta &&
+          !trovata.isCompleted &&
+          d.services.contains(Protocollo.servizio)) {
         trovata.complete(d.deviceId);
       }
     });

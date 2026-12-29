@@ -16,6 +16,10 @@ class PaginaEsp32 extends StatefulWidget {
 class _PaginaEsp32State extends State<PaginaEsp32> {
   final _bluetooth = ScannerBle();
   late final _scheda = Esp32(
+    suAbbinamento: () => _passa(
+      _Fase.attesa,
+      'Scrivi il codice che compare nel monitor seriale della scheda',
+    ),
     suLed: (acceso) {
       if (mounted) setState(() => _led = acceso);
     },
@@ -25,6 +29,29 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
   _Fase _fase = _Fase.scollegata;
   String _messaggio = 'Accendi la ESP32 e premi Collega';
   bool _led = false;
+  bool _abbinata = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllaAbbinata();
+  }
+
+  Future<void> _controllaAbbinata() async {
+    final id = await Esp32.abbinata();
+    if (mounted) setState(() => _abbinata = id != null);
+  }
+
+  Future<void> _dimentica() async {
+    try {
+      await Esp32.dimentica();
+      _passa(_Fase.scollegata, 'Scheda dimenticata: al prossimo collegamento '
+          'servirà il codice');
+    } catch (e) {
+      _passa(_Fase.scollegata, 'Non sono riuscito a dimenticarla: $e');
+    }
+    await _controllaAbbinata();
+  }
 
   @override
   void dispose() {
@@ -49,7 +76,8 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
         return;
       }
       if (await _scheda.collega()) {
-        _passa(_Fase.collegata, 'Collegata');
+        _passa(_Fase.collegata, 'Collegata e protetta');
+        await _controllaAbbinata();
       } else {
         _passa(
           _Fase.scollegata,
@@ -95,6 +123,14 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
             value: collegata && _led,
             onChanged: collegata ? _comanda : null,
           ),
+          if (_abbinata)
+            ListTile(
+              leading: const Icon(Icons.phonelink_erase),
+              title: const Text('Dimentica la scheda'),
+              subtitle: const Text('Per abbinarne un\'altra o ricominciare'),
+              enabled: _fase == _Fase.scollegata,
+              onTap: _dimentica,
+            ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(

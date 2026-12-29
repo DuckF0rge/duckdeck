@@ -15,7 +15,7 @@ Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su
 - Elenca i dispositivi Bluetooth Low Energy vicini, dal segnale più forte al più debole
 - Ti guida verso un dispositivo Bluetooth seguendo il segnale (toccalo nella lista)
 - Evidenzia i possibili localizzatori vicini (AirTag, SmartTag, Tile e altri); indica la presenza, non se ti seguono
-- Si collega via Bluetooth alla ESP32-S3 e ne comanda il LED
+- Si collega via Bluetooth alla ESP32-S3 e ne comanda il LED, dopo un abbinamento con codice
 
 Non richiede il root.
 
@@ -41,7 +41,9 @@ flutter run
 
 ## Firmware ESP32
 
-In `firmware/` c'è il progetto PlatformIO per la ESP32-S3. Per ora espone un servizio Bluetooth con cui accendere e spegnere il LED della scheda. **Non è ancora protetto**: chiunque sia nelle vicinanze può collegarsi.
+In `firmware/` c'è il progetto PlatformIO per la ESP32-S3. Per ora espone un servizio Bluetooth con cui accendere e spegnere il LED della scheda.
+
+**Sicurezza.** Comandi e stato sono accessibili solo a un telefono abbinato (LE Secure Connections con codice). Il codice è casuale, cambia a ogni tentativo e compare solo nel monitor seriale: serve quindi l'accesso fisico alla scheda. L'app, una volta abbinata, si collega solo a quella scheda. Per dimenticare tutti i telefoni, tieni premuto BOOT per 5 secondi.
 
 ```
 pio run -d firmware -t upload
