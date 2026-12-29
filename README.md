@@ -16,6 +16,7 @@ Un coltellino svizzero tascabile per la sicurezza informatica: un'app Flutter su
 - Ti guida verso un dispositivo Bluetooth seguendo il segnale (toccalo nella lista)
 - Evidenzia i possibili localizzatori vicini (AirTag, SmartTag, Tile e altri); indica la presenza, non se ti seguono
 - Si collega via Bluetooth alla ESP32-S3 e ne comanda il LED, dopo un abbinamento con codice
+- Fa scrivere alla scheda, come tastiera USB, i testi salvati nell'app
 
 Non richiede il root.
 
@@ -42,7 +43,9 @@ flutter run
 
 ## Firmware ESP32
 
-In `firmware/` c'è il progetto PlatformIO per la ESP32-S3. Per ora espone un servizio Bluetooth con cui accendere e spegnere il LED della scheda.
+In `firmware/` c'è il progetto PlatformIO per la ESP32-S3. Per ora espone un servizio Bluetooth con cui accendere e spegnere il LED della scheda e farle scrivere testi sul PC.
+
+**Tastiera.** Collega al PC la porta USB (OTG) della scheda; la UART serve per caricare il firmware e per il monitor seriale. Il layout è quello USA: si cambia in `firmware/src/tastiera.cpp`. Premi BOOT per interrompere la scrittura. La scheda accetta solo testo, non scorciatoie.
 
 **Sicurezza.** Comandi e stato sono accessibili solo a un telefono abbinato (LE Secure Connections con codice). Il codice è casuale, cambia a ogni tentativo e compare solo nel monitor seriale: serve quindi l'accesso fisico alla scheda. L'app, una volta abbinata, si collega solo a quella scheda. Per dimenticare tutti i telefoni, tieni premuto BOOT per 5 secondi.
 

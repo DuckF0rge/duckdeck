@@ -6,6 +6,7 @@
 #include <atomic>
 
 #include "protocollo.h"
+#include "tastiera.h"
 
 #ifndef CONFIG_NIMBLE_ENABLED
 #error "Questo firmware usa le funzioni di sicurezza di NimBLE"
@@ -14,6 +15,14 @@
 // Il Bluetooth lavora in un task separato: qui annota solo cosa e' successo,
 // e il loop se ne occupa.
 std::atomic<bool> ledRichiesto{false};
+std::atomic<bool> telefonoCollegato{false};
+
+struct Testo {
+  size_t lunghezza;
+  char caratteri[protocollo::kTestoMax];
+};
+QueueHandle_t testi = nullptr;
+std::atomic<bool> testoRifiutato{false};
 
 BLECharacteristic* stato = nullptr;
 bool ledAttuale = false;
@@ -23,9 +32,13 @@ constexpr uint8_t kPulsante = 0;
 constexpr uint32_t kPressioneMs = 5000;
 
 class Connessioni : public BLEServerCallbacks {
-  void onConnect(BLEServer*) override { Serial.println("Telefono collegato"); }
+  void onConnect(BLEServer*) override {
+    telefonoCollegato = true;
+    Serial.println("Telefono collegato");
+  }
 
   void onDisconnect(BLEServer*) override {
+    telefonoCollegato = false;
     Serial.println("Telefono scollegato");
   }
 };
@@ -50,12 +63,28 @@ class Sicurezza : public BLESecurityCallbacks {
 
 class Comandi : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* c) override {
+    const uint8_t* dati = c->getData();
+    const size_t lunghezza = c->getLength();
     bool acceso = false;
-    if (protocollo::leggiLed(c->getData(), c->getLength(), acceso)) {
+    if (protocollo::leggiLed(dati, lunghezza, acceso)) {
       ledRichiesto = acceso;
+    } else if (protocollo::eTesto(dati, lunghezza)) {
+      accoda(dati + 1, lunghezza - 1);
     } else {
       Serial.println("Comando non valido, ignorato");
     }
+  }
+
+  // Un testo alla volta: se la scheda sta gia' scrivendo, rifiuta.
+  void accoda(const uint8_t* dati, size_t lunghezza) {
+    static Testo testo;
+    if (!protocollo::testoValido(dati, lunghezza)) {
+      testoRifiutato = true;
+      return;
+    }
+    testo.lunghezza = lunghezza;
+    memcpy(testo.caratteri, dati, lunghezza);
+    if (xQueueSend(testi, &testo, 0) != pdTRUE) testoRifiutato = true;
   }
 };
 
@@ -68,6 +97,37 @@ void impostaLed(bool acceso) {
   stato->setValue(messaggio, sizeof(messaggio));
   stato->notify();
   Serial.println(acceso ? "LED acceso" : "LED spento");
+}
+
+void comunica(protocollo::Esito esito) {
+  const uint8_t messaggio[] = {protocollo::kTesto, uint8_t(esito)};
+  stato->setValue(messaggio, sizeof(messaggio));
+  stato->notify();
+  // Chi si collega dopo legge lo stato del LED, non l'ultimo testo.
+  const uint8_t led[] = {protocollo::kLed, uint8_t(ledAttuale ? 1 : 0)};
+  stato->setValue(led, sizeof(led));
+}
+
+// Per interrompere la scrittura: premere BOOT, o scollegare il telefono.
+bool daFermare() {
+  return digitalRead(kPulsante) == LOW || !telefonoCollegato;
+}
+
+void controllaTesti() {
+  static Testo testo;
+  if (testoRifiutato.exchange(false)) {
+    Serial.println("Testo rifiutato");
+    comunica(protocollo::Esito::rifiutato);
+  }
+  if (xQueuePeek(testi, &testo, 0) != pdTRUE) return;
+  const protocollo::Esito esito =
+      tastiera::scrivi(testo.caratteri, testo.lunghezza, daFermare);
+  // Tolto solo ora, cosi' durante la scrittura la coda risulta occupata.
+  xQueueReceive(testi, &testo, 0);
+  // Nel registro va l'esito, mai il testo.
+  Serial.printf("Testo di %u caratteri, esito %u\n", unsigned(testo.lunghezza),
+                unsigned(esito));
+  comunica(esito);
 }
 
 void proteggi() {
@@ -106,6 +166,8 @@ void controllaPulsante() {
 void setup() {
   Serial.begin(115200);
   pinMode(kPulsante, INPUT_PULLUP);
+  testi = xQueueCreate(1, sizeof(Testo));
+  tastiera::avvia();
 
   BLEDevice::init("DuckDeck");
   proteggi();
@@ -137,6 +199,7 @@ void setup() {
 void loop() {
   const bool richiesto = ledRichiesto;
   if (richiesto != ledAttuale) impostaLed(richiesto);
+  controllaTesti();
   controllaPulsante();
   delay(10);
 }
