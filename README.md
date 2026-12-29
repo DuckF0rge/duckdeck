@@ -25,6 +25,7 @@ Su Android 11 e precedenti la ricerca Bluetooth richiede il permesso di posizion
 
 - [x] Guardiano di rete: dispositivi conosciuti e avviso sui nuovi (v0.1.0)
 - [x] Bluetooth: scansione, ricerca guidata e avviso sui tracker (v0.2.0)
+- [x] Collegamento protetto con la ESP32-S3 (v0.3.0)
 - [ ] Telecomando infrarossi con ESP32
 - [ ] Controllo tessere RFID
 - [ ] Tastiera automatica con ESP32-S3
