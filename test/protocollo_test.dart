@@ -20,6 +20,8 @@ void main() {
     );
     expect(firmware, contains('kTessera = 0x03'));
     expect(Protocollo.codiceTessera, 0x03);
+    expect(firmware, contains('kDump = 0x04'));
+    expect(Protocollo.codiceDump, 0x04);
     for (final e in EsitoLettura.values) {
       expect(firmware, contains('${e.name} = ${e.index}'));
     }

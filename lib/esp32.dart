@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
 
+import 'dump.dart';
 import 'protocollo.dart';
 import 'tessera.dart';
 
@@ -15,6 +16,7 @@ class Esp32 {
     required this.suLed,
     required this.suEsito,
     required this.suTessera,
+    required this.suDump,
     required this.suCaduta,
   });
 
@@ -35,6 +37,9 @@ class Esp32 {
 
   /// Chiamata alla fine di una lettura, con la tessera se è stata trovata.
   final void Function(EsitoLettura, Tessera?) suTessera;
+
+  /// Chiamata per ogni messaggio della lettura completa di una tessera.
+  final void Function(MessaggioDump) suDump;
 
   /// Chiamata se il collegamento si interrompe senza averlo chiesto.
   final void Function() suCaduta;
@@ -156,6 +161,10 @@ class Esp32 {
     if (esito != null) suEsito(esito);
     final lettura = Protocollo.leggiTessera(dati);
     if (lettura != null) suTessera(lettura.$1, lettura.$2);
+    if (dati.isNotEmpty && dati[0] == Protocollo.codiceDump) {
+      final messaggio = leggiMessaggioDump(dati.sublist(1));
+      if (messaggio != null) suDump(messaggio);
+    }
   }
 
   /// Chiede di accendere o spegnere. La conferma arriva da [suLed].
@@ -166,6 +175,9 @@ class Esp32 {
 
   /// Chiede di leggere una tessera. Il risultato arriva da [suTessera].
   Future<void> leggiTessera() => _invia(Protocollo.comandoTessera());
+
+  /// Chiede di leggere tutti i settori. I messaggi arrivano da [suDump].
+  Future<void> leggiDump() => _invia(Protocollo.comandoDump());
 
   Future<void> _invia(Uint8List messaggio) async {
     final id = _id;

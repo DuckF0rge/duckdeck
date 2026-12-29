@@ -21,6 +21,9 @@ class Tessera {
       uid.map((b) => b.toRadixString(16).padLeft(2, '0')).join(':');
 
   /// Gli UID di 4 byte che iniziano per 08 sono casuali: cambiano ogni volta.
+  /// Vero se è una MIFARE Classic di cui possiamo provare a leggere i settori.
+  bool get contenutoLeggibile => const {0x08, 0x09, 0x18}.contains(sak);
+
   bool get uidCasuale => uid.length == 4 && uid.first == 0x08;
 
   /// Sigle da AN10833 di NXP, che descrive come riconoscere i tipi dal SAK.
