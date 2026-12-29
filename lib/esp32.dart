@@ -9,14 +9,19 @@ import 'protocollo.dart';
 class Esp32 {
   Esp32({
     required this.suAbbinamento,
+    required this.suNuovoTentativo,
     required this.suLed,
     required this.suCaduta,
   });
 
   static const _voce = 'scheda_esp32';
+  static const _tentativi = 3;
 
   /// Chiamata quando Android sta per chiedere il codice di abbinamento.
   final void Function() suAbbinamento;
+
+  /// Chiamata quando un tentativo fallisce e ne sta per partire un altro.
+  final void Function() suNuovoTentativo;
 
   /// Chiamata quando la scheda comunica lo stato del LED.
   final void Function(bool acceso) suLed;
@@ -25,6 +30,10 @@ class Esp32 {
   final void Function() suCaduta;
 
   String? _id;
+
+  /// true solo a collegamento completato: prima, una caduta della linea la
+  /// gestisce chi sta tentando di collegarsi.
+  bool _pronta = false;
   StreamSubscription<bool>? _ascoltoLinea;
   StreamSubscription<List<int>>? _ascoltoStato;
 
@@ -47,41 +56,56 @@ class Esp32 {
     final id = await _trova(await abbinata());
     if (id == null) return false;
 
-    await UniversalBle.connect(id, timeout: const Duration(seconds: 15));
-    _id = id;
-    try {
-      _ascoltoLinea = UniversalBle.connectionStream(id).listen((collegata) {
-        if (!collegata) _caduta();
-      });
-      await UniversalBle.discoverServices(
-        id,
-        // Android ricorda i servizi della scheda anche se il firmware cambia.
-        platformConfig: DiscoverServicesPlatformConfig(
-          android: AndroidDiscoverServicesOptions(clearGattCache: true),
-        ),
-      );
-      if (await UniversalBle.isPaired(id) != true) {
-        suAbbinamento();
-        await UniversalBle.pair(id, timeout: const Duration(seconds: 60));
+    // Se la linea è caduta da poco, Android può rifiutare il primo tentativo
+    // perché sta ancora chiudendo quella vecchia: basta aspettare un attimo.
+    for (var tentativo = 1; ; tentativo++) {
+      // Un abbinamento fallito non si ripete da solo: chiederebbe di nuovo il
+      // codice a chi l'ha appena sbagliato o rifiutato.
+      final ripetibile = await UniversalBle.isPaired(id) == true;
+      try {
+        await _apri(id);
+        return true;
+      } catch (_) {
+        await scollega();
+        if (!ripetibile || tentativo == _tentativi) rethrow;
       }
-      _ascoltoStato = UniversalBle.characteristicValueStream(
-        id,
-        Protocollo.stato,
-      ).listen(_ricevi);
-      await UniversalBle.subscribeNotifications(
-        id,
-        Protocollo.servizio,
-        Protocollo.stato,
-      );
-      _ricevi(
-        await UniversalBle.read(id, Protocollo.servizio, Protocollo.stato),
-      );
-      await SharedPreferencesAsync().setString(_voce, id);
-    } catch (_) {
-      await scollega();
-      rethrow;
+      suNuovoTentativo();
+      await Future<void>.delayed(Duration(seconds: tentativo));
     }
-    return true;
+  }
+
+  /// Un singolo tentativo. Se fallisce, chi chiama deve usare [scollega].
+  Future<void> _apri(String id) async {
+    _id = id;
+    await UniversalBle.connect(id, timeout: const Duration(seconds: 10));
+    _ascoltoLinea = UniversalBle.connectionStream(id).listen((collegata) {
+      if (!collegata) _caduta();
+    });
+    await UniversalBle.discoverServices(
+      id,
+      // Android ricorda i servizi della scheda anche se il firmware cambia.
+      platformConfig: DiscoverServicesPlatformConfig(
+        android: AndroidDiscoverServicesOptions(clearGattCache: true),
+      ),
+    );
+    if (await UniversalBle.isPaired(id) != true) {
+      suAbbinamento();
+      await UniversalBle.pair(id, timeout: const Duration(seconds: 60));
+    }
+    await SharedPreferencesAsync().setString(_voce, id);
+    _ascoltoStato = UniversalBle.characteristicValueStream(
+      id,
+      Protocollo.stato,
+    ).listen(_ricevi);
+    await UniversalBle.subscribeNotifications(
+      id,
+      Protocollo.servizio,
+      Protocollo.stato,
+    );
+    _ricevi(
+      await UniversalBle.read(id, Protocollo.servizio, Protocollo.stato),
+    );
+    _pronta = true;
   }
 
   /// Cerca una scheda che annuncia il nostro servizio. Se [conosciuta] non è
@@ -133,19 +157,23 @@ class Esp32 {
   }
 
   void _caduta() {
-    if (_id == null) return;
-    _chiudi();
+    if (!_pronta) return;
+    // Anche se la linea è già caduta, così Android libera subito le risorse.
+    scollega().ignore();
     suCaduta();
   }
 
   Future<void> scollega() async {
     final id = _id;
     _chiudi();
-    if (id != null) await UniversalBle.disconnect(id);
+    if (id != null) {
+      await UniversalBle.disconnect(id, timeout: const Duration(seconds: 5));
+    }
   }
 
   void _chiudi() {
     _id = null;
+    _pronta = false;
     _ascoltoLinea?.cancel();
     _ascoltoStato?.cancel();
     _ascoltoLinea = null;
