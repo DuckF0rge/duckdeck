@@ -20,6 +20,8 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
       _Fase.attesa,
       'Scrivi il codice che compare nel monitor seriale della scheda',
     ),
+    suNuovoTentativo: () =>
+        _passa(_Fase.attesa, 'La scheda non risponde ancora, riprovo...'),
     suLed: (acceso) {
       if (mounted) setState(() => _led = acceso);
     },
@@ -85,7 +87,11 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
         );
       }
     } catch (e) {
-      _passa(_Fase.scollegata, 'Collegamento non riuscito: $e');
+      _passa(
+        _Fase.scollegata,
+        'Collegamento non riuscito. Controlla che la scheda sia accesa e '
+        'riprova ($e)',
+      );
     }
   }
 
