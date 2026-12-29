@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'bluetooth.dart';
+import 'elenco_frasi.dart';
 import 'esp32.dart';
+import 'frasi.dart';
+import 'protocollo.dart';
 
 enum _Fase { scollegata, attesa, collegata }
 
@@ -25,6 +28,11 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
     suLed: (acceso) {
       if (mounted) setState(() => _led = acceso);
     },
+    suEsito: (esito) {
+      if (!mounted) return;
+      setState(() => _scrive = false);
+      _avvisa(esito.descrizione);
+    },
     suCaduta: () => _passa(_Fase.scollegata, 'Collegamento interrotto'),
   );
 
@@ -32,6 +40,9 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
   String _messaggio = 'Accendi la ESP32 e premi Collega';
   bool _led = false;
   bool _abbinata = false;
+
+  /// true da quando si tocca un testo a quando la scheda risponde.
+  bool _scrive = false;
 
   @override
   void initState() {
@@ -65,6 +76,7 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
     if (!mounted) return;
     setState(() {
       _fase = fase;
+      _scrive = false;
       _messaggio = messaggio;
     });
   }
@@ -109,6 +121,28 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
     }
   }
 
+  Future<void> _scrivi(Frase frase) async {
+    final errore = Protocollo.erroreTesto(frase.daScrivere);
+    if (errore != null) {
+      _avvisa(errore);
+      return;
+    }
+    setState(() => _scrive = true);
+    try {
+      await _scheda.scrivi(frase.daScrivere);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _scrive = false);
+      _avvisa('Invio non riuscito: $e');
+    }
+  }
+
+  void _avvisa(String testo) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(testo)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final collegata = _fase == _Fase.collegata;
@@ -116,6 +150,7 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
     return Scaffold(
       appBar: AppBar(title: const Text('DuckDeck · ESP32')),
       body: ListView(
+        padding: const EdgeInsets.only(bottom: 88),
         children: [
           ListTile(
             leading: Icon(collegata ? Icons.link : Icons.link_off),
@@ -129,6 +164,7 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
             value: collegata && _led,
             onChanged: collegata ? _comanda : null,
           ),
+          ElencoFrasi(suScrivi: collegata && !_scrive ? _scrivi : null),
           if (_abbinata)
             ListTile(
               leading: const Icon(Icons.phonelink_erase),

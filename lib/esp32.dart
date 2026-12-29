@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:universal_ble/universal_ble.dart';
@@ -11,6 +12,7 @@ class Esp32 {
     required this.suAbbinamento,
     required this.suNuovoTentativo,
     required this.suLed,
+    required this.suEsito,
     required this.suCaduta,
   });
 
@@ -25,6 +27,9 @@ class Esp32 {
 
   /// Chiamata quando la scheda comunica lo stato del LED.
   final void Function(bool acceso) suLed;
+
+  /// Chiamata quando la scheda dice com'è andata la scrittura di un testo.
+  final void Function(EsitoTesto) suEsito;
 
   /// Chiamata se il collegamento si interrompe senza averlo chiesto.
   final void Function() suCaduta;
@@ -142,17 +147,24 @@ class Esp32 {
   void _ricevi(List<int> dati) {
     final acceso = Protocollo.leggiLed(dati);
     if (acceso != null) suLed(acceso);
+    final esito = Protocollo.leggiEsito(dati);
+    if (esito != null) suEsito(esito);
   }
 
   /// Chiede di accendere o spegnere. La conferma arriva da [suLed].
-  Future<void> led(bool acceso) async {
+  Future<void> led(bool acceso) => _invia(Protocollo.comandoLed(acceso));
+
+  /// Chiede di scrivere sul PC. Com'è andata lo dice [suEsito].
+  Future<void> scrivi(String testo) => _invia(Protocollo.comandoTesto(testo));
+
+  Future<void> _invia(Uint8List messaggio) async {
     final id = _id;
     if (id == null) return;
     await UniversalBle.write(
       id,
       Protocollo.servizio,
       Protocollo.comando,
-      Protocollo.comandoLed(acceso),
+      messaggio,
     );
   }
 
