@@ -9,6 +9,9 @@ class RiquadroTessera extends StatelessWidget {
     required this.tessera,
     required this.inLettura,
     required this.suLeggi,
+    this.inDump = false,
+    this.settoriLetti = 0,
+    this.suLeggiContenuto,
   });
 
   final Tessera? tessera;
@@ -16,6 +19,13 @@ class RiquadroTessera extends StatelessWidget {
 
   /// null quando la scheda non può leggere.
   final VoidCallback? suLeggi;
+
+  /// Lettura completa dei settori in corso.
+  final bool inDump;
+  final int settoriLetti;
+
+  /// null quando non si può leggere il contenuto (tessera non adatta o occupata).
+  final VoidCallback? suLeggiContenuto;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +59,26 @@ class RiquadroTessera extends StatelessWidget {
               '${t.spiegazione}\n'
               'Numero: ${t.uidLeggibile}${t.uidCasuale ? ' (casuale)' : ''}',
             ),
+          ),
+        if (t != null && t.contenutoLeggibile)
+          ListTile(
+            leading: const Icon(Icons.download_for_offline),
+            title: const Text('Leggi il contenuto'),
+            subtitle: Text(
+              inDump
+                  ? 'Lettura in corso: $settoriLetti settori...'
+                  : 'Legge i settori con le chiavi note e li salva',
+            ),
+            trailing: inDump
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : FilledButton.tonal(
+                    onPressed: suLeggiContenuto,
+                    child: const Text('Leggi'),
+                  ),
           ),
       ],
     );

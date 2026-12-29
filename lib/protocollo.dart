@@ -35,6 +35,7 @@ abstract final class Protocollo {
   static const codiceLed = 0x01;
   static const codiceTesto = 0x02;
   static const codiceTessera = 0x03;
+  static const codiceDump = 0x04;
   static const testoMassimo = 200;
 
   static Uint8List comandoLed(bool acceso) =>
@@ -65,6 +66,8 @@ abstract final class Protocollo {
       Uint8List.fromList([codiceTesto, ...testo.codeUnits]);
 
   static Uint8List comandoTessera() => Uint8List.fromList([codiceTessera]);
+
+  static Uint8List comandoDump() => Uint8List.fromList([codiceDump]);
 
   /// L'esito di una lettura, con la tessera solo se è stata trovata.
   static (EsitoLettura, Tessera?)? leggiTessera(List<int> dati) {

@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'bluetooth.dart';
 import 'elenco_frasi.dart';
+import 'dump.dart';
 import 'esp32.dart';
 import 'frasi.dart';
+import 'pagina_dump.dart';
+import 'pagina_dump_salvati.dart';
 import 'protocollo.dart';
 import 'riquadro_tessera.dart';
 import 'tessera.dart';
@@ -35,6 +38,7 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
       setState(() => _scrive = false);
       _avvisa(esito.descrizione);
     },
+    suDump: _suMessaggioDump,
     suTessera: (esito, tessera) {
       if (!mounted) return;
       setState(() {
@@ -57,6 +61,10 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
   /// true da quando si preme Leggi a quando la scheda risponde.
   bool _legge = false;
   Tessera? _tessera;
+
+  /// Attivo durante la lettura completa dei settori.
+  CostruttoreDump? _costruttore;
+  int _settoriLetti = 0;
 
   @override
   void initState() {
@@ -92,6 +100,7 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
       _fase = fase;
       _scrive = false;
       _legge = false;
+      _costruttore = null;
       _messaggio = messaggio;
     });
   }
@@ -152,6 +161,47 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
     }
   }
 
+  Future<void> _leggiContenuto() async {
+    setState(() {
+      _costruttore = CostruttoreDump();
+      _settoriLetti = 0;
+    });
+    try {
+      await _scheda.leggiDump();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _costruttore = null);
+      _avvisa('Lettura non riuscita: $e');
+    }
+  }
+
+  void _suMessaggioDump(MessaggioDump m) {
+    final costruttore = _costruttore;
+    if (costruttore == null || !mounted) return;
+    if (m is DumpErrore) {
+      setState(() => _costruttore = null);
+      _avvisa(m.motivo);
+      return;
+    }
+    if (m is DumpFinito) {
+      final tessera = _tessera;
+      setState(() => _costruttore = null);
+      if (tessera == null) return;
+      final dump = costruttore.costruisci(tessera, m);
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => PaginaDump(dump: dump, suSalva: () => salvaDump(dump)),
+        ),
+      );
+      return;
+    }
+    setState(() {
+      costruttore.aggiungi(m);
+      _settoriLetti = costruttore.settoriArrivati;
+    });
+  }
+
   Future<void> _leggi() async {
     setState(() {
       _legge = true;
@@ -197,6 +247,20 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
             tessera: _tessera,
             inLettura: _legge,
             suLeggi: collegata && !_legge ? _leggi : null,
+            inDump: _costruttore != null,
+            settoriLetti: _settoriLetti,
+            suLeggiContenuto:
+                collegata && _costruttore == null ? _leggiContenuto : null,
+          ),
+          ListTile(
+            leading: const Icon(Icons.badge),
+            title: const Text('Tessere salvate'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const PaginaDumpSalvati(),
+              ),
+            ),
           ),
           ElencoFrasi(suScrivi: collegata && !_scrive ? _scrivi : null),
           if (_abbinata)

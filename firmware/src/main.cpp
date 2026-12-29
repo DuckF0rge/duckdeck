@@ -25,6 +25,7 @@ struct Testo {
 QueueHandle_t testi = nullptr;
 std::atomic<bool> testoRifiutato{false};
 std::atomic<bool> letturaRichiesta{false};
+std::atomic<bool> dumpRichiesto{false};
 
 // Per quanto aspettare che venga avvicinata una tessera.
 constexpr uint32_t kAttesaTesseraMs = 10000;
@@ -77,6 +78,8 @@ class Comandi : public BLECharacteristicCallbacks {
       accoda(dati + 1, lunghezza - 1);
     } else if (protocollo::eLettura(dati, lunghezza)) {
       letturaRichiesta = true;
+    } else if (protocollo::eDump(dati, lunghezza)) {
+      dumpRichiesto = true;
     } else {
       Serial.println("Comando non valido, ignorato");
     }
@@ -182,6 +185,60 @@ void controllaTessere() {
   tessere::spegni();
 }
 
+void controllaDump() {
+  if (!dumpRichiesto.exchange(false)) return;
+
+  // 0x03 = errore: [kDump, 0x03, motivo] (0 nessuna tessera, 1 non Classic, 2 lettore)
+  if (!tessere::accendi()) {
+    const uint8_t m[] = {protocollo::kDump, 0x03, 2};
+    rispondi(m, sizeof(m));
+    return;
+  }
+  tessere::Tessera t = {};
+  if (!tessere::cerca(t)) {
+    const uint8_t m[] = {protocollo::kDump, 0x03, 0};
+    rispondi(m, sizeof(m));
+    tessere::spegni();
+    return;
+  }
+  const uint8_t settori = tessere::numeroSettori(t.sak);
+  if (settori == 0) {
+    const uint8_t m[] = {protocollo::kDump, 0x03, 1};
+    rispondi(m, sizeof(m));
+    tessere::spegni();
+    return;
+  }
+
+  uint8_t letti = 0;
+  for (uint8_t s = 0; s < settori && telefonoCollegato; s++) {
+    tessere::SettoreLetto r = {};
+    const uint8_t esito = tessere::leggiSettore(t, s, r);
+    // 0x00 = intestazione settore: [kDump, 0x00, settore, esito, keyType, keyIndex]
+    const uint8_t intestazione[] = {
+        protocollo::kDump, 0x00, s, esito,
+        uint8_t(esito == 0 ? r.keyType : 0xff),
+        uint8_t(esito == 0 ? r.keyIndex : 0xff)};
+    rispondi(intestazione, sizeof(intestazione));
+    delay(15);
+    if (esito != 0) continue;
+    letti++;
+    // 0x01 = blocco: [kDump, 0x01, settore, blocco, 16 byte] = 20 byte, entra
+    // in una notifica anche con l'MTU minimo.
+    for (uint8_t b = 0; b < tessere::kBlocchiPerSettore; b++) {
+      uint8_t m[20] = {protocollo::kDump, 0x01, s, b};
+      memcpy(m + 4, r.blocchi[b], 16);
+      rispondi(m, sizeof(m));
+      delay(15);
+    }
+  }
+  // 0x02 = fine: [kDump, 0x02, settori totali, settori letti]
+  const uint8_t messaggioFine[] = {protocollo::kDump, 0x02, settori, letti};
+  rispondi(messaggioFine, sizeof(messaggioFine));
+  tessere::fine();
+  // Nel registro vanno i conteggi, mai il contenuto della tessera.
+  Serial.printf("Dump: %u/%u settori letti\n", unsigned(letti), unsigned(settori));
+}
+
 void proteggi() {
   BLESecurity::setCapability(ESP_IO_CAP_OUT);  // sa solo mostrare il codice
   BLESecurity::setInitEncryptionKey();
@@ -254,6 +311,7 @@ void loop() {
   if (richiesto != ledAttuale) impostaLed(richiesto);
   controllaTesti();
   controllaTessere();
+  controllaDump();
   controllaPulsante();
   delay(10);
 }
