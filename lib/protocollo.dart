@@ -36,6 +36,7 @@ abstract final class Protocollo {
   static const codiceTesto = 0x02;
   static const codiceTessera = 0x03;
   static const codiceDump = 0x04;
+  static const codiceRadio = 0x05;
   static const testoMassimo = 200;
 
   static Uint8List comandoLed(bool acceso) =>
@@ -68,6 +69,15 @@ abstract final class Protocollo {
   static Uint8List comandoTessera() => Uint8List.fromList([codiceTessera]);
 
   static Uint8List comandoDump() => Uint8List.fromList([codiceDump]);
+
+  static Uint8List comandoCercaRadio() => Uint8List.fromList([codiceRadio]);
+
+  /// Risposta alla ricerca del modulo radio: true se presente, null se il
+  /// messaggio non è quello previsto.
+  static bool? leggiRadio(List<int> dati) {
+    if (dati.length < 2 || dati[0] != codiceRadio) return null;
+    return dati[1] == 1;
+  }
 
   /// L'esito di una lettura, con la tessera solo se è stata trovata.
   static (EsitoLettura, Tessera?)? leggiTessera(List<int> dati) {

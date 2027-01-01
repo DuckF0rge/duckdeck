@@ -16,6 +16,7 @@ constexpr uint8_t kTesto = 0x02;  // [kTesto, caratteri...]
 constexpr size_t kTestoMax = 200;
 constexpr uint8_t kTessera = 0x03;  // [kTessera]
 constexpr uint8_t kDump = 0x04;      // [kDump]: leggi tutti i settori
+constexpr uint8_t kRadio = 0x05;     // [kRadio]: cerca il modulo CC1101
 
 // La risposta a un testo e' [kTesto, esito].
 enum class Esito : uint8_t { scritto = 0, nessunPc = 1, interrotto = 2, rifiutato = 3 };
@@ -43,6 +44,10 @@ inline bool eLettura(const uint8_t* dati, size_t lunghezza) {
 
 inline bool eDump(const uint8_t* dati, size_t lunghezza) {
   return dati != nullptr && lunghezza == 1 && dati[0] == kDump;
+}
+
+inline bool eRadioCerca(const uint8_t* dati, size_t lunghezza) {
+  return dati != nullptr && lunghezza == 1 && dati[0] == kRadio;
 }
 
 // Accetta solo caratteri stampabili ASCII, a capo e tabulazione: niente tasti

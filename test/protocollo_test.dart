@@ -22,6 +22,8 @@ void main() {
     expect(Protocollo.codiceTessera, 0x03);
     expect(firmware, contains('kDump = 0x04'));
     expect(Protocollo.codiceDump, 0x04);
+    expect(firmware, contains('kRadio = 0x05'));
+    expect(Protocollo.codiceRadio, 0x05);
     for (final e in EsitoLettura.values) {
       expect(firmware, contains('${e.name} = ${e.index}'));
     }
@@ -33,6 +35,13 @@ void main() {
   test('il comando del LED è codice e valore', () {
     expect(Protocollo.comandoLed(true), [0x01, 1]);
     expect(Protocollo.comandoLed(false), [0x01, 0]);
+  });
+
+  test('interpreta la risposta della ricerca del modulo radio', () {
+    expect(Protocollo.leggiRadio([0x05, 1]), isTrue);
+    expect(Protocollo.leggiRadio([0x05, 0]), isFalse);
+    expect(Protocollo.leggiRadio([0x05]), isNull);
+    expect(Protocollo.leggiRadio([0x01, 1]), isNull);
   });
 
   test('il comando di testo è codice e caratteri', () {

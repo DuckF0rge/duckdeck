@@ -17,6 +17,7 @@ class Esp32 {
     required this.suEsito,
     required this.suTessera,
     required this.suDump,
+    required this.suRadio,
     required this.suCaduta,
   });
 
@@ -40,6 +41,9 @@ class Esp32 {
 
   /// Chiamata per ogni messaggio della lettura completa di una tessera.
   final void Function(MessaggioDump) suDump;
+
+  /// Chiamata con l'esito della ricerca del modulo radio CC1101.
+  final void Function(bool presente) suRadio;
 
   /// Chiamata se il collegamento si interrompe senza averlo chiesto.
   final void Function() suCaduta;
@@ -165,6 +169,8 @@ class Esp32 {
       final messaggio = leggiMessaggioDump(dati.sublist(1));
       if (messaggio != null) suDump(messaggio);
     }
+    final radio = Protocollo.leggiRadio(dati);
+    if (radio != null) suRadio(radio);
   }
 
   /// Chiede di accendere o spegnere. La conferma arriva da [suLed].
@@ -178,6 +184,9 @@ class Esp32 {
 
   /// Chiede di leggere tutti i settori. I messaggi arrivano da [suDump].
   Future<void> leggiDump() => _invia(Protocollo.comandoDump());
+
+  /// Chiede se il modulo radio CC1101 è collegato. Risponde [suRadio].
+  Future<void> cercaModulo() => _invia(Protocollo.comandoCercaRadio());
 
   Future<void> _invia(Uint8List messaggio) async {
     final id = _id;
