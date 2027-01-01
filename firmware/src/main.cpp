@@ -7,6 +7,7 @@
 
 #include "protocollo.h"
 #include "tastiera.h"
+#include "radio.h"
 #include "tessere.h"
 
 #ifndef CONFIG_NIMBLE_ENABLED
@@ -26,6 +27,7 @@ QueueHandle_t testi = nullptr;
 std::atomic<bool> testoRifiutato{false};
 std::atomic<bool> letturaRichiesta{false};
 std::atomic<bool> dumpRichiesto{false};
+std::atomic<bool> radioRichiesta{false};
 
 // Per quanto aspettare che venga avvicinata una tessera.
 constexpr uint32_t kAttesaTesseraMs = 10000;
@@ -80,6 +82,8 @@ class Comandi : public BLECharacteristicCallbacks {
       letturaRichiesta = true;
     } else if (protocollo::eDump(dati, lunghezza)) {
       dumpRichiesto = true;
+    } else if (protocollo::eRadioCerca(dati, lunghezza)) {
+      radioRichiesta = true;
     } else {
       Serial.println("Comando non valido, ignorato");
     }
@@ -185,6 +189,14 @@ void controllaTessere() {
   tessere::spegni();
 }
 
+void controllaRadio() {
+  if (!radioRichiesta.exchange(false)) return;
+  const bool trovato = radio::presente();
+  const uint8_t m[] = {protocollo::kRadio, uint8_t(trovato ? 1 : 0)};
+  rispondi(m, sizeof(m));
+  Serial.println(trovato ? "CC1101 trovato" : "CC1101 non trovato");
+}
+
 void controllaDump() {
   if (!dumpRichiesto.exchange(false)) return;
 
@@ -278,6 +290,7 @@ void setup() {
   testi = xQueueCreate(1, sizeof(Testo));
   tastiera::avvia();
   tessere::avvia();
+  radio::avvia();
 
   BLEDevice::init("DuckDeck");
   proteggi();
@@ -312,6 +325,7 @@ void loop() {
   controllaTesti();
   controllaTessere();
   controllaDump();
+  controllaRadio();
   controllaPulsante();
   delay(10);
 }

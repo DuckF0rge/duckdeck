@@ -39,6 +39,13 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
       _avvisa(esito.descrizione);
     },
     suDump: _suMessaggioDump,
+    suRadio: (presente) {
+      if (!mounted) return;
+      setState(() {
+        _radioInCorso = false;
+        _radioPresente = presente;
+      });
+    },
     suTessera: (esito, tessera) {
       if (!mounted) return;
       setState(() {
@@ -65,6 +72,10 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
   /// Attivo durante la lettura completa dei settori.
   CostruttoreDump? _costruttore;
   int _settoriLetti = 0;
+
+  /// Ricerca del modulo radio: null = mai cercato, poi presente/assente.
+  bool? _radioPresente;
+  bool _radioInCorso = false;
 
   @override
   void initState() {
@@ -101,6 +112,7 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
       _scrive = false;
       _legge = false;
       _costruttore = null;
+      _radioInCorso = false;
       _messaggio = messaggio;
     });
   }
@@ -158,6 +170,20 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
       if (!mounted) return;
       setState(() => _scrive = false);
       _avvisa('Invio non riuscito: $e');
+    }
+  }
+
+  Future<void> _cercaModulo() async {
+    setState(() {
+      _radioInCorso = true;
+      _radioPresente = null;
+    });
+    try {
+      await _scheda.cercaModulo();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _radioInCorso = false);
+      _avvisa('Ricerca non riuscita: $e');
     }
   }
 
@@ -261,6 +287,25 @@ class _PaginaEsp32State extends State<PaginaEsp32> {
                 builder: (_) => const PaginaDumpSalvati(),
               ),
             ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.radio),
+            title: const Text('Radio 433 MHz'),
+            subtitle: Text(switch (_radioPresente) {
+              null => 'Verifica che il modulo CC1101 sia collegato',
+              true => 'Modulo CC1101 trovato',
+              false => 'Modulo non trovato: controlla i collegamenti',
+            }),
+            trailing: _radioInCorso
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : FilledButton.tonal(
+                    onPressed: collegata ? _cercaModulo : null,
+                    child: const Text('Cerca modulo'),
+                  ),
           ),
           ElencoFrasi(suScrivi: collegata && !_scrive ? _scrivi : null),
           if (_abbinata)
